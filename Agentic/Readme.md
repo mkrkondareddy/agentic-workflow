@@ -7,65 +7,55 @@ A small CLI that uses a **Strands** agent and an **Amazon Bedrock** model to cre
 ## What it does
 
 - Uses a Bedrock `BedrockModel` as the **reasoning** engine.
-- Exposes two tools to the agent:
-  - `create_github_repo(name)` – creates a repo for the authenticated user.
-  - `delete_github_repo(name)` – deletes a repo under a given owner.
-- Accepts a single text **query** on the command line and:
-  1. Interprets the request.
-  2. Calls the appropriate tool.
-  3. Prints a confirmation or error.
+- Exposes two tools:
+  - `create_github_repo(name)` – create a repo.
+  - `delete_github_repo(name)` – delete a repo.
+- Takes a single text query, chooses the right tool, and prints a confirmation or error.
 
 ---
 
-## Security note
+## Prerequisites
 
-The sample code uses a hard-coded **GitHub Personal Access Token**.  
-Replace it and never commit real tokens.
+- Python 3.9+
+- Packages: `requests`, `strands`
+- GitHub Personal Access Token with repo permissions
+- AWS credentials configured (for example `aws configure` or environment variables) with access to the Bedrock model
 
-Example:
+Install Python deps:
 
-```python
-import os
-token = os.environ["GITHUB_TOKEN"]
-Use a token with minimal required scopes (for example, repo).
-
-Requirements
-Python 3.9+
-
-Python packages:
-
-requests
-
-strands
-
-AWS credentials with access to the configured Bedrock model.
-
-GitHub Personal Access Token.
-
-Install dependencies:
-
-bash
+```bash
 pip install requests strands
-Configuration
-Bedrock model
-python
+
+```
+
+
+---
+
+Configuration:
+AWS / Bedrock
+
+``` bash
 model = BedrockModel(
     model_id="us.anthropic.claude-3-7-sonnet-20250219-v1:0",
-    region_name="us-east-1"
+    region_name="us-east-1",
 )
-Ensure:
+```
 
-The model_id exists in your account/region.
-
-AWS credentials are configured (e.g. AWS CLI, env vars).
+Make sure the model exists in your account/region and AWS credentials are set up.
 
 GitHub token
-In the script, replace the sample token with your own handling:
+Use an environment variable instead of a hard-coded token:
 
-python
-token = "YOUR_GITHUB_TOKEN"  # or os.environ["GITHUB_TOKEN"]
-Core tools (simplified)
-python
+```bash
+import os
+token = os.environ["GITHUB_TOKEN"]
+```
+Create a token with the minimal repo scope.
+
+---
+
+Core tools (simplified):
+```bash
 @tool
 def create_github_repo(name):
     url = "https://api.github.com/user/repos"
@@ -84,14 +74,13 @@ def create_github_repo(name):
         "has_wiki": True,
     }
     response = requests.post(url=url, headers=headers, json=payload)
-
     if response.status_code == 201:
         return f"Repository {name} created successfully."
     return (
         f"Failed to create repository. "
         f"Status code: {response.status_code}, Response: {response.text}"
     )
-python
+
 @tool
 def delete_github_repo(name):
     url = f"https://api.github.com/repos/mkrkondareddy/{name}"
@@ -101,17 +90,20 @@ def delete_github_repo(name):
         "X-GitHub-Api-Version": "2022-11-28",
     }
     response = requests.delete(url=url, headers=headers)
-
     if response.status_code == 204:
         return f"Repository {name} deleted successfully."
     return (
         f"Failed to delete repository. "
         f"Status code: {response.status_code}, Response: {response.text}"
     )
-Change mkrkondareddy to your own GitHub username if needed.
 
-Agent setup
-python
+```
+Replace mkrkondareddy with your GitHub username.
+
+---
+### Agent setup
+
+```bash
 git_agent = Agent(
     model=model,
     tools=[create_github_repo, delete_github_repo],
@@ -124,27 +116,21 @@ git_agent = Agent(
         "Take the repository name as input from the user."
     ),
 )
-The agent chooses the correct tool based on the query and returns a natural language answer.
+```
+---
 
-Usage
-The script uses argparse to read a single query argument:
-
-bash
+### Usage
+Run with a natural language query:
+``` bash
 python Agentic-workflows/Agentic/git-agent.py "Create a GitHub repository named 'test-repo'"
+```
+
 More examples:
-
-Create a repo:
-
-bash
+``` bash
+# Create a repo
 python git-agent.py "Create a GitHub repository named 'my-sample-repo'"
-Delete a repo:
 
-bash
+# Delete a repo
 python git-agent.py "Delete the GitHub repository named 'my-sample-repo'"
-The script:
 
-Parses the query.
-
-Calls git_agent(query).
-
-Prints the agent’s response.
+```
